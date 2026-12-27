@@ -465,7 +465,7 @@ dialog::backdrop{background:rgba(36,37,46,.4)}
   <form class="sect" id="llForm" novalidate>
     <h2>LotLog 연동</h2>
     <p class="hint">주문을 읽기만 하고, LotLog 원본은 바꾸지 않아요. 로그인 정보는 이 브라우저에만 저장되고 JSON 백업에는 들어가지 않아요.</p>
-    <div class="f"><label class="l" for="ll-url">Supabase URL</label><div class="in"><input id="ll-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+    <div class="f"><label class="l" for="ll-url">Supabase URL</label><div class="in"><input id="ll-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://프로젝트ID.supabase.co"></div></div>
     <div class="f"><label class="l" for="ll-key">anon key (publishable key)</label><div class="in"><input id="ll-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sb_publishable_… 또는 eyJ…"></div></div>
     <div id="llOut" style="margin-top:14px">
       <div class="f"><label class="l" for="ll-mail">이메일</label><div class="in"><input id="ll-mail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false"></div></div>
@@ -1029,12 +1029,12 @@ function changeSettings(n) {
 
 /* ── LotLog 연동 (읽기 전용) ──
    테이블 요청은 llRows의 GET 하나뿐이고, POST는 로그인·토큰 갱신·로그아웃(/auth/v1)에만 쓴다. */
-const K_LL = 'lotprice:v1:lotlog', K_LLC = 'lotprice:v1:lotlog:cache', LL_URL = 'https://jxliemfbdzmpehuoyyjn.supabase.co';
+const K_LL = 'lotprice:v1:lotlog', K_LLC = 'lotprice:v1:lotlog:cache';
 const llErr = (kind, msg) => Object.assign(new Error(msg), { kind });
 let LL, cache, llBusy = false, llMax = 40, llSeq = 0, llOpen = new Set(), refreshing = null;
 function loadLL() {
   const o = read(K_LL) || {}, s = o.session, c = read(K_LLC);
-  LL = { url: o.url || LL_URL, key: o.key || '', session: s && s.access_token && s.refresh_token ? s : null };
+  LL = { url: o.url || '', key: o.key || '', session: s && s.access_token && s.refresh_token ? s : null };
   cache = c && Array.isArray(c.orders) ? c : null;
 }
 const saveLL = () => write(K_LL, LL);
@@ -1159,8 +1159,9 @@ function secretKey(k) { if (/^sb_secret_/.test(k)) return true; try { return JSO
 $('llForm').onsubmit = async e => {
   e.preventDefault(); if (LL.session || $('llIn').disabled) return;
   const say = m => { $('llErr').textContent = m; $('llErr').hidden = !m; };
-  const url = $('ll-url').value.trim().replace(/\/+$/, '') || LL_URL, key = $('ll-key').value.trim(), mail = $('ll-mail').value.trim(), pw = $('ll-pw').value;
+  const url = $('ll-url').value.trim().replace(/\/+$/, ''), key = $('ll-key').value.trim(), mail = $('ll-mail').value.trim(), pw = $('ll-pw').value;
   say('');
+  if (!url) return say('Supabase URL을 입력해 주세요.');
   if (!/^https:\/\/[^\s/]+$/i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)) return say('Supabase URL은 https://로 시작하는 주소만 넣어 주세요.');
   if (!key) return say('anon key를 입력해 주세요.');
   if (secretKey(key)) { $('ll-key').value = ''; return say('이 키는 비밀 키(service_role)라 쓸 수 없어요. anon 또는 publishable 키를 넣어 주세요.'); }
