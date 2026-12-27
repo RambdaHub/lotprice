@@ -126,6 +126,14 @@ section.fold{padding:4px 16px}.fold .more{border:0;margin:0}
 .scn{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .scn th{font-weight:500;color:var(--sub);font-size:12px}.scn th,.scn td{text-align:right;padding:8px 0 8px 4px;white-space:nowrap}.scn tbody tr{border-top:1px solid var(--line)}
 .scn th:first-child{text-align:left;padding-left:0}.scn tbody th{color:var(--ink);font-size:13px}.scn .bad th,.scn .bad td{color:var(--bad);font-weight:600}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-size:14px;cursor:pointer}.chk input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--accent)}
+.spbox{background:var(--accent-soft);border-radius:12px;padding:12px 14px;margin:6px 0 4px}
+.spbox .top{display:flex;justify-content:space-between;align-items:center;gap:8px}.spbox .top b{font-size:14px}
+.spbox dl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 10px;margin-top:8px}.spbox dt{font-size:12px;color:var(--sub)}.spbox dd{margin:0;font-weight:700;font-size:16px;letter-spacing:-.02em}
+.spbox .big dd{font-size:21px;line-height:26px}
+.spbox p{border-top:1px solid var(--line2);margin-top:10px;padding-top:9px;font-size:13.5px}
+.scn tr[data-n]{cursor:pointer}.scn tr[data-n] th{padding:4px 0}.scn tr.on td,.scn tr.on th{background:var(--accent-soft)}
+.scn .mini{margin:0;padding:0 8px;min-height:36px}
 .mini{border:1px solid var(--line2);background:#fff;border-radius:8px;min-height:32px;padding:0 9px;font-size:12.5px;color:var(--accent);font-weight:600;margin-top:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .foot{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line2);margin:0 -16px calc(-18px - var(--sb));padding:10px 16px calc(14px + var(--sb))}
 .foot .btns{margin-top:8px}
@@ -313,6 +321,18 @@ dialog::backdrop{background:rgba(36,37,46,.4)}
       <div><dt>ROI</dt><dd id="kRoi"></dd></div>
       <div><dt>손익분기 ROAS</dt><dd id="kRoas"></dd></div>
     </dl>
+  </section>
+
+  <section class="card" id="split">
+    <h2>소분 판매 계산기</h2>
+    <div class="row">
+      <div class="f"><label class="l" for="splitTotal">원본 총 개수</label><div class="in"><input class="num" id="splitTotal" inputmode="decimal" autocomplete="off" placeholder="0"><i>개</i></div></div>
+      <div class="f"><label class="l" for="splitSize">소분할 개수</label><div class="in"><input class="num" id="splitSize" data-d="splitSize" inputmode="decimal" autocomplete="off" placeholder="예: 20"><i>개</i></div></div>
+    </div>
+    <p class="hint" id="spHint"></p>
+    <label class="chk"><input type="checkbox" id="splitPack"><span>소분마다 포장재 1회 적용</span></label>
+    <div id="spOut" aria-live="polite"></div>
+    <div id="spTable"></div>
   </section>
 
   <section class="card fold"><details class="more"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>할인·특가 시나리오 비교</summary><div id="scn"></div></details></section>
@@ -511,6 +531,12 @@ const VAT_NAME = { none: '미반영', simple: '간이과세 추정', general: '�
 const pick1 = (v, list) => list.includes(v) ? v : list[0];
 const rateOf = v => Math.min(num(v), 100) / 100;
 
+// 손익분기 판매가. 수수료·세금의 원 단위 반올림 때문에 1원 모자라면 올려서 순수익이 음수가 되지 않게 함
+function floorOf(cost, f, v) {
+  const keep = 1 - f - v; if (keep <= 0.0001) return null;
+  let p = Math.ceil(cost / keep - 1e-9); for (let i = 0; i < 3 && p - cost - r0(p * f) - r0(p * v) < 0; i++) p++;
+  return p;
+}
 function compute(d) {
   const rate = num(d.rate), qty = Math.max(1, num(d.qty));
   const buy = r0(num(d.buy) * rate);
@@ -526,9 +552,7 @@ function compute(d) {
   // 1e-9: 1000.0000001처럼 소수 오차로 한 단위 더 올라가는 것 방지
   const fit = n => d.how === 'ceil' ? Math.ceil(n - 1e-9) : Math.round(n);
   const keep = 1 - f - v; // 판매가에서 수수료·세금을 뺀 비율
-  // 손익분기 판매가. 수수료·세금의 원 단위 반올림 때문에 1원 모자라면 올려서 순수익이 음수가 되지 않게 함
-  let floor = null;
-  if (keep > 0.0001) { floor = Math.ceil(cost / keep - 1e-9); for (let i = 0; i < 3 && floor - cost - r0(floor * f) - r0(floor * v) < 0; i++) floor++; }
+  const floor = floorOf(cost, f, v);
   let price, rawPrice = null, impossible = false;
   if (d.mode !== 'price') {
     const left = d.mode === 'margin' ? keep - num(d.target) / 100 : keep, unit = num(d.round) || 100;
@@ -545,6 +569,19 @@ function compute(d) {
 }
 // 원가는 그대로 두고 판매가만 바꿨을 때
 const atPrice = (r, price) => { const profit = price - r.cost - r0(price * r.f) - r0(price * r.v); return { price, profit, margin: price > 0 ? profit / price * 100 : null, roi: r.cost > 0 ? profit / r.cost * 100 : null }; };
+/* 소분 판매: 판매 단위 1개를 n개씩 나눠 팔 때 1팩의 원가·판매가 */
+// 원본 총 개수 기본값. 판매 단위에 든 낱개 수(20개입, LotLog 묶음당 개수)를 알면 그 값, 모르면 매입 수량
+const splitAuto = d => { const p = pcsOf(d); return p > 1 ? { n: p, by: 'unit' } : { n: Math.max(1, Math.floor(num(d.qty))), by: 'qty' }; };
+const splitTotal = d => d.splitTotal === null ? splitAuto(d).n : Math.floor(num(d.splitTotal));
+function splitCalc(d, r, total, n) {
+  const cost = d.splitPack ? r0(((r.buy + r.inland + r.fwd + r.duty + r.bankFee) / total * n + r.pack) * (1 + rateOf(d.lossRate))) : r0(r.cost / total * n);
+  const mode = d.mode === 'price' ? 'margin' : d.mode, t = d.mode === 'price' ? S.target : num(d.target), unit = num(d.round) || 100;
+  const left = 1 - r.f - r.v - (mode === 'margin' ? t / 100 : 0), floor = floorOf(cost, r.f, r.v);
+  if (left <= 0.0001 || floor === null) return null;
+  const need = mode === 'profit' ? cost + r0(num(d.targetProfit)) : mode === 'roi' ? cost * (1 + num(d.targetRoi) / 100) : cost;
+  const price = Math.max(unit, Math.ceil(Math.max(need / left, floor) / unit - 1e-9) * unit), x = atPrice({ cost, f: r.f, v: r.v }, price), packs = Math.floor(total / n);
+  return { cost, floor, price, profit: x.profit, margin: x.margin, packs, rest: total - packs * n, all: x.profit * packs };
+}
 const reorder = d => { const day = num(d.dailySales), point = day * (num(d.leadDays) + num(d.safetyDays)), stock = num(d.curStock), ok = day > 0 && d.curStock !== '';
   return { ok, has: day > 0, point, days: ok ? Math.floor(stock / day + 1e-9) : null, need: ok && stock <= point + 1e-9 }; };
 // 화면에 보이는 소수 1자리 마진율과 같은 값으로 판정
@@ -578,7 +615,7 @@ const SIM = { ship: '3000', courier: '3200', free: '30000', discMode: 'pct', dis
 const VATS = ['none', 'simple', 'general'];
 const fixSettings = o => { o = o && typeof o === 'object' ? o : {}; const g = k => o[k] === undefined || o[k] === '' || o[k] === null ? DEF[k] : num(o[k]);
   return { rate: g('rate') || DEF.rate, shipRate: g('shipRate'), pack: g('pack'), fee: Math.min(g('fee'), 100), target: Math.min(g('target'), 99), lossRate: Math.min(g('lossRate'), 100), vat: pick1(o.vat, VATS), round: pick1(num(o.round), [100, 500, 1000]), how: pick1(o.how, ['ceil', 'round']), presets: fixPresets(o.presets) }; };
-const NUMS = ['price', 'target', 'buy', 'qty', 'inland', 'fwd', 'weight', 'pack', 'fee', 'rate', 'shipRate', 'per', 'targetProfit', 'targetRoi', 'dailySales', 'leadDays', 'safetyDays', 'curStock', 'lotlogPrice', 'lotlogLossRate', 'lotlogBad', 'lotlogTotal'];
+const NUMS = ['price', 'target', 'buy', 'qty', 'inland', 'fwd', 'weight', 'pack', 'fee', 'rate', 'shipRate', 'per', 'targetProfit', 'targetRoi', 'dailySales', 'leadDays', 'safetyDays', 'curStock', 'lotlogPrice', 'lotlogLossRate', 'lotlogBad', 'lotlogTotal', 'splitSize'];
 const EXTRA = ['lossRate', 'duty', 'bankFee', 'adCost']; // 나중에 추가된 항목. 구버전 데이터에 없으면 0
 // 계산에 쓰는 품목 형태로 정리. 숫자는 콤마 없는 문자열로 통일
 function fixDraft(o) {
@@ -591,6 +628,8 @@ function fixDraft(o) {
   NUMS.forEach(k => d[k] = str(o[k]));
   EXTRA.forEach(k => d[k] = str(o[k]) || '0');
   d.monthGoal = o.monthGoal === undefined || o.monthGoal === null ? '500000' : str(o.monthGoal);
+  d.splitTotal = o.splitTotal === undefined || o.splitTotal === null || o.splitTotal === '' ? null : str(o.splitTotal); // null이면 자동값
+  d.splitPack = o.splitPack !== false;
   ['lotlogOrderId', 'lotlogItemId'].forEach(k => d[k] = String(o[k] ?? '').slice(0, 80));
   // 세트 구성: cost는 합산 당시 그 줄의 원가(원). 단품이 바뀌었는지 비교할 때 사용
   d.bomItems = (Array.isArray(o.bomItems) ? o.bomItems : []).filter(b => b && typeof b === 'object' && b.id).slice(0, 100).map(b => ({ id: String(b.id).slice(0, 40), name: String(b.name ?? '').slice(0, 80), qty: Math.min(9999, Math.max(1, Math.floor(num(b.qty)))), by: pick1(b.by, ['unit', 'piece']), cost: r0(num(b.cost)) }));
@@ -677,7 +716,7 @@ function drawCalc() {
   const w = d.fwdMode === 'weight'; $('fKrw').hidden = w; $('fWeight').hidden = !w; $('fwdL').htmlFor = w ? 'weight' : 'fwd';
   $('fwdHint').textContent = w ? `판매 단위 1개 무게 × 100g당 ${won(num(d.shipRate))} = ${won(r.fwd)}` : '판매 단위 1개 기준 금액이에요.';
   $('vatHint').textContent = d.vat === 'none' ? '세금을 빼지 않은 순수익이에요.' : d.vat === 'simple' ? '판매가의 1.5%로 추정해요. 매입세액 공제는 넣지 않았어요.' : '판매가에 포함된 10%(판매가 ÷ 11)로 추정해요. 매입세액 공제는 넣지 않았어요.';
-  drawBar(r, ok); drawPlus(r, ok);
+  drawBar(r, ok); drawSplit(r); drawPlus(r, ok);
   const it = items.find(i => i.id === editId);
   $('editNote').hidden = !it; if (it) $('editTxt').textContent = `‘${it.name}’ 수정 중`;
   // 지금 계산에 실제로 쓰이는 값 중 설정과 다른 것만 표시
@@ -688,6 +727,30 @@ function drawCalc() {
   $('rateNote').hidden = !diff.length;
   $('rateTxt').textContent = '저장 당시 값 사용 중: ' + diff.join(', ');
   $('save').textContent = it ? '수정 저장' : '목록에 저장';
+}
+function drawSplit(r) {
+  const d = draft, auto = splitAuto(d), total = splitTotal(d), n = Math.floor(num(d.splitSize)), el = $('splitTotal'), out = $('spOut'), tb = $('spTable');
+  if (document.activeElement !== el) el.value = comma(d.splitTotal === null ? auto.n : d.splitTotal);
+  $('splitPack').checked = d.splitPack;
+  $('spHint').textContent = '판매 단위 1개 안에 들어있는 총 개수예요.' + (d.splitTotal !== null ? '' : auto.by === 'unit' ? ` 판매 단위에서 ${nf.format(auto.n)}개를 가져왔어요.` : ' 매입 수량을 가져왔으니 다르면 바꿔 주세요.');
+  const say = (t, bad) => { out.innerHTML = `<p class="hint${bad ? ' bad' : ''}" style="margin:2px 0 4px">${t}</p>`; };
+  tb.innerHTML = '';
+  if (d.buy === '') return say('매입가를 입력하면 소분 판매가가 나와요.');
+  if (total < 1) return say('원본 총 개수를 1개 이상 입력해 주세요.', true);
+  if (!splitCalc(d, r, total, 1)) return say('수수료·세금과 목표를 더하면 100%를 넘어 계산할 수 없어요. 수수료율이나 목표를 낮춰 주세요.', true);
+  if (d.splitSize === '') say('소분할 개수를 입력하거나 아래 표에서 골라 주세요.');
+  else if (n < 1) say('소분할 개수를 1개 이상 입력해 주세요.', true);
+  else if (n > total) say(`소분할 개수가 원본 총 개수 ${nf.format(total)}개보다 많아요.`, true);
+  else {
+    const x = splitCalc(d, r, total, n), st = status(x.profit, x.margin), c = x.profit < 0 ? ' class="neg"' : '';
+    out.innerHTML = `<div class="spbox n"><div class="top"><b>${nf.format(n)}개 1팩</b><span class="badge ${st.k}">${st.t}</span></div>
+      <dl><div class="big"><dt>권장 판매가</dt><dd>${won(x.price)}</dd></div><div class="big"><dt>순수익</dt><dd${c}>${won(x.profit)}</dd></div><div><dt>마진율</dt><dd${c}>${pct(x.margin)}</dd></div><div><dt>손익분기 판매가</dt><dd>${won(x.floor)}</dd></div></dl>
+      <p>총 <b>${nf.format(x.packs)}팩</b> 판매 가능 (전량 순수익 <b>${won(x.all)}</b>)${x.rest ? `<br>${nf.format(x.rest)}개가 남아요. 남는 개수의 원가는 빼지 않은 금액이에요.` : ''}</p></div>`;
+  }
+  const L = [10, 20, 30, 50, 100].filter(k => k < total), f = v => nf.format(v);
+  tb.innerHTML = (L.length ? `<table class="scn" style="margin-top:6px"><thead><tr><th scope="col">개수</th><th scope="col">소분 원가</th><th scope="col">판매가</th><th scope="col">순수익</th><th scope="col">마진율</th></tr></thead><tbody>${L.map(k => { const x = splitCalc(d, r, total, k);
+    return `<tr data-n="${k}" class="${k === n ? 'on' : ''}${x.profit < 0 ? ' bad' : ''}"><th scope="row"><button type="button" class="mini" aria-pressed="${k === n}">${k}개</button></th><td>${f(x.cost)}</td><td>${f(x.price)}</td><td>${f(x.profit)}</td><td>${pct(x.margin)}</td></tr>`; }).join('')}</tbody></table>` : '')
+    + `<p class="hint">${d.mode === 'price' ? `판매가는 기본 목표 마진율 ${dec(S.target)}%로` : `판매가는 위의 ${d.mode === 'margin' ? `목표 마진율 ${dec(num(d.target))}%` : d.mode === 'profit' ? `목표 순수익 ${won(num(d.targetProfit))}(1팩당)` : `목표 ROI ${dec(num(d.targetRoi))}%`}로`} 계산해 ${nf.format(d.round)}원 단위로 올렸어요.</p>`;
 }
 function drawPlus(r, ok) {
   const d = draft, cls = (id, b, t) => { $(id).className = 'badge ' + b; $(id).textContent = t; };
@@ -1127,6 +1190,7 @@ document.addEventListener('input', e => {
     const v = typeNum(el); el.closest('.in').classList.remove('err');
     if (el.dataset.d) { draft[el.dataset.d] = v; drawCalc(); lazySave(); }
     if (el.dataset.s) { sim[el.dataset.s] = v; drawSim(); lazySave(); }
+    if (el.id === 'splitTotal') { draft.splitTotal = v; drawCalc(); lazySave(); }
   } else if (el.dataset.d) { draft[el.dataset.d] = el.value; if (el.id === 'unit' && draft.per) { const k = el.value.match(/(\d+)\s*개/); if (k) draft.per = str(k[1]); } el.closest('.in').classList.remove('err'); drawCalc(); lazySave(); }
   else if (el.dataset.q !== undefined) { const v = raw(el.value).split('.')[0].slice(0, 4); el.value = v; if (num(v) > 0) { sim.lines[el.dataset.q].qty = num(v); drawSim(); lazySave(); } }
   else if (el.id === 'q') drawList(); else if (el.id === 'pq') drawPicks(); else if (el.id === 'bq') drawBom(); else if (el.dataset.bq) { const v = raw(el.value).split('.')[0].slice(0, 4), l = bom.get(el.dataset.bq), i = items.find(i => i.id === el.dataset.bq); el.value = v; if (num(v) > 0 && l && i) { l.qty = num(v); el.closest('.line').querySelector('[data-bc]').textContent = won(lineCost(i, l.qty, l.by)); sumBom(); } }
@@ -1147,6 +1211,8 @@ document.addEventListener('change', e => {
   if (el.dataset.s && el.value === '' && el.dataset.s !== 'disc') { sim[el.dataset.s] = '0'; el.value = '0'; lazySave(); }
   if (el.dataset.q !== undefined) drawLines();
   if (el.dataset.bq && !num(el.value)) { const l = bom.get(el.dataset.bq); if (l) el.value = l.qty; }
+  if (el.id === 'splitPack') { draft.splitPack = el.checked; drawCalc(); lazySave(); }
+  if (el.id === 'splitTotal' && el.value === '') { draft.splitTotal = null; el.value = comma(splitAuto(draft).n); drawCalc(); lazySave(); } // 비우면 자동값으로
   if (el.id === 'sort') drawList();
   if (el.id === 'file') { const f = el.files[0]; el.value = ''; if (f) readBackup(f); }
 });
@@ -1175,6 +1241,7 @@ $('openSettings').onclick = openSet;
 $('addPre').onclick = () => { if ($('presets').children.length >= 20) return toast('프리셋은 20개까지 만들 수 있어요.'); $('presets').insertAdjacentHTML('beforeend', preRow({ name: '', fee: '' })); $('presets').lastElementChild.querySelector('input').focus(); };
 $('presets').onclick = e => { const b = e.target.closest('[data-pd]'); if (b) b.parentNode.remove(); };
 $('pre').onclick = e => { const b = e.target.closest('[data-pre]'); if (!b) return; const n = b.dataset.pre, p = S.presets[n]; draft.fee = str(p.fee); $('fee').value = comma(draft.fee); $('fee').closest('.in').classList.remove('err'); drawCalc(); saveSet(); document.querySelector(`[data-pre="${n}"]`).focus({ preventScroll: true }); };
+$('spTable').onclick = e => { const t = e.target.closest('tr[data-n]'); if (!t) return; const n = t.dataset.n; draft.splitSize = n; $('splitSize').value = n; drawCalc(); saveSet(); document.querySelector(`#spTable [data-n="${n}"] button`).focus({ preventScroll: true }); };
 $('copySum').onclick = async () => { if (checkDraft(false)) toast(await copyText(summary()) ? '요약을 복사했어요' : '복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.'); };
 $('useSrc').onclick = () => { const c = srcDiff(draft); if (!c) return; tweak(d => { if (c.price) d.buy = str(c.x.price); if (c.rate) d.lossRate = str(lossFor(c.x)); const n = srcOf(c.x); Object.keys(n).forEach(k => d[k] = str(n[k])); }, 'LotLog 최신 값을 적용했어요.'); };
 $('useBom').onclick = () => tweak(d => { const u = bomNow(d.bomItems); d.bomItems = u.list; d.buy = str(u.sum); }, '최신 단품 원가로 합산했어요.');
