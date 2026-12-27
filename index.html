@@ -11,10 +11,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="LotPrice">
-<link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop stop-color='%235660B0'/%3E%3Cstop offset='1' stop-color='%234A539E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' fill='url(%23g)'/%3E%3Cpath stroke='%23fff' stroke-width='21.6' stroke-linecap='round' d='M39.5 45.6h0M39.5 67.8h0M39.5 90h0M39.5 112.2h0M39.5 134.4h0M61.7 134.4h0M96.1 45.6h0M118.3 45.6h0M140.5 45.6h0M96.1 67.8h0M140.5 67.8h0M96.1 90h0M118.3 90h0M140.5 90h0M96.1 112.2h0M96.1 134.4h0'/%3E%3Ccircle cx='136.1' cy='130' r='15' fill='%233F9A78'/%3E%3Ccircle cx='136.1' cy='130' r='4.2' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-title" content="랏프라이스">
+<link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop stop-color='%235660B0'/%3E%3Cstop offset='1' stop-color='%234A539E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' fill='url(%23g)'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='60' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M124 164V348H204'/%3E%3Cpath d='M288 348V164H334A54 54 0 0 1 334 272H288'/%3E%3C/g%3E%3Ccircle cx='206' cy='186' r='23' fill='%23F46D8A'/%3E%3Ccircle cx='206' cy='186' r='7.5' fill='%23fff'/%3E%3Ccircle cx='206' cy='262' r='33' fill='%233F9A78' stroke='%23fff' stroke-width='7'/%3E%3Ccircle cx='206' cy='262' r='10.5' fill='%23fff'/%3E%3Ccircle cx='374' cy='344' r='33' fill='%23E3AC55'/%3E%3Ccircle cx='374' cy='344' r='10.5' fill='%23fff'/%3E%3C/svg%3E">
 <!-- iOS 홈 화면은 SVG 아이콘을 지원하지 않아 같은 그림의 PNG를 씀. 사파리가 아이콘을 캐시하므로 그림을 바꿀 때는 파일 이름도 바꿀 것 -->
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v3.png">
 <style>
 :root{
   --bg:#FBFAF6; --card:#fff; --field:#F6F4EE; --line:#E8E5DB; --line2:#D3CFC2;
@@ -1293,7 +1293,7 @@ addEventListener('storage', e => { if (e.key !== K_ITEMS) return; const a = read
 /* ── 홈 화면 설치 정보 (웹 주소로 열었을 때만) ── */
 if (/^https?:$/.test(location.protocol)) {
   const url = location.origin + location.pathname, l = document.createElement('link'); l.rel = 'manifest';
-  l.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify({ name: 'LotPrice · 랏프라이스', short_name: 'LotPrice', lang: 'ko', id: url, start_url: url, scope: url, display: 'standalone', background_color: '#FBFAF6', theme_color: '#FBFAF6',
+  l.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify({ name: '랏프라이스', short_name: '랏프라이스', lang: 'ko', id: url, start_url: url, scope: url, display: 'standalone', background_color: '#FBFAF6', theme_color: '#FBFAF6',
     icons: [{ src: $('favicon').href, sizes: 'any', type: 'image/svg+xml', purpose: 'any' }, { src: document.querySelector('[rel=apple-touch-icon]').href, sizes: '180x180', type: 'image/png' }] }));
   document.head.append(l);
   // 오프라인 실행용. sw.js가 없어도 앱은 그대로 동작
