@@ -117,6 +117,13 @@ label.l,.l{display:block;font-size:13px;color:var(--sub);margin-bottom:5px}
 .more summary .n{margin-left:auto;color:var(--sub);font-weight:500}
 .more>div{padding:2px 0 12px}
 section.fold{padding:4px 16px}.fold .more{border:0;margin:0}
+.qk{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:13px;line-height:1.4;color:var(--sub);letter-spacing:-.02em;white-space:nowrap}
+.qk div{display:flex;align-items:center;gap:4px}
+/* 입력 글자는 16px 유지: 더 작으면 iOS가 누를 때 화면을 확대함 */
+.qk input{width:50px;height:32px;border:0;border-bottom:1.5px solid var(--line2);border-radius:0;background:none;padding:0 2px;font-size:16px;font-weight:700;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums;outline:0}
+.qk input:focus{border-color:var(--accent)}
+.qk p{margin-top:6px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}.qk p b{color:var(--accent);font-size:15px}.qk p b+b,.qk p i b{color:var(--ink);font-size:inherit}.qk p i{font-style:normal}
+.qk p.long{font-size:12px;letter-spacing:-.04em}.qk p.long>b{font-size:13.5px}
 .srcs{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;margin-top:4px}.srcs .btn{padding:0 6px;font-size:14px;letter-spacing:-.01em}
 .btns.three{grid-template-columns:repeat(3,1fr);gap:8px}.btns.three .btn{padding:0 4px;font-size:14px}
 .pre{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
@@ -205,6 +212,7 @@ dialog::backdrop{background:rgba(36,37,46,.4)}
 .ll-st{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--sub);margin-bottom:4px}
 @media(max-width:374px){
   .sum-grid{gap:6px}.sum-grid dd{font-size:15.5px}.sum-grid div:first-child dd{font-size:17px}
+  .qk p{font-size:12px;letter-spacing:-.04em}.qk p b{font-size:14px}.qk p.mid,.qk p.long{font-size:11px}.qk p.mid>b,.qk p.long>b{font-size:12.5px}
   .srcs .ic{display:none}.kpi dt{font-size:11px;letter-spacing:-.03em}.kpi dd{font-size:14px}
   .scn{font-size:11.5px;letter-spacing:-.04em}.scn tbody th{font-size:11.5px}.scn th,.scn td{padding-left:3px}
 }
@@ -234,6 +242,10 @@ dialog::backdrop{background:rgba(36,37,46,.4)}
     <p class="sum-sub n"><span>손익분기 <b id="cFloor"></b></span><span>ROI <b id="cRoi"></b></span></p>
   </div></div>
 
+  <div class="qk" role="group" aria-label="소분 빠른 계산">
+    <div><label for="qTarget">목표 마진</label><input class="num" id="qTarget" data-d="target" inputmode="decimal" autocomplete="off" placeholder="0"><span>% ·</span><label for="qSize">소분 개수</label><input class="num" id="qSize" data-d="splitSize" inputmode="decimal" autocomplete="off" placeholder="20"><span>개</span></div>
+    <p id="qOut" aria-live="polite"></p>
+  </div>
   <div class="srcs"><button class="btn" id="openLog"><svg class="ic" style="margin-right:4px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg>LotLog에서 불러오기</button><button class="btn" id="openBom">세트로 조합</button></div>
   <div class="note" id="curNote" style="margin-top:12px" hidden><span><b>원화 매입 품목</b><br>매입가와 내륙 배송비가 원화예요. 환율은 1원으로 계산해요.</span><button class="link" id="toCNY">위안화로 전환</button></div>
   <div class="note" id="setNote" style="margin-top:12px" hidden><span id="setTxt"></span><button class="link" id="editBom">구성 수정</button></div>
@@ -573,9 +585,10 @@ const atPrice = (r, price) => { const profit = price - r.cost - r0(price * r.f) 
 // 원본 총 개수 기본값. 판매 단위에 든 낱개 수(20개입, LotLog 묶음당 개수)를 알면 그 값, 모르면 매입 수량
 const splitAuto = d => { const p = pcsOf(d); return p > 1 ? { n: p, by: 'unit' } : { n: Math.max(1, Math.floor(num(d.qty))), by: 'qty' }; };
 const splitTotal = d => d.splitTotal === null ? splitAuto(d).n : Math.floor(num(d.splitTotal));
-function splitCalc(d, r, total, n) {
+// margin을 주면 판매가 카드의 방식과 관계없이 그 목표 마진율로 계산(빠른 계산 바)
+function splitCalc(d, r, total, n, margin) {
   const cost = d.splitPack ? r0(((r.buy + r.inland + r.fwd + r.duty + r.bankFee) / total * n + r.pack) * (1 + rateOf(d.lossRate))) : r0(r.cost / total * n);
-  const mode = d.mode === 'price' ? 'margin' : d.mode, t = d.mode === 'price' ? S.target : num(d.target), unit = num(d.round) || 100;
+  const mode = margin !== undefined || d.mode === 'price' ? 'margin' : d.mode, t = margin !== undefined ? margin : num(d.target), unit = num(d.round) || 100;
   const left = 1 - r.f - r.v - (mode === 'margin' ? t / 100 : 0), floor = floorOf(cost, r.f, r.v);
   if (left <= 0.0001 || floor === null) return null;
   const need = mode === 'profit' ? cost + r0(num(d.targetProfit)) : mode === 'roi' ? cost * (1 + num(d.targetRoi) / 100) : cost;
@@ -716,7 +729,7 @@ function drawCalc() {
   const w = d.fwdMode === 'weight'; $('fKrw').hidden = w; $('fWeight').hidden = !w; $('fwdL').htmlFor = w ? 'weight' : 'fwd';
   $('fwdHint').textContent = w ? `판매 단위 1개 무게 × 100g당 ${won(num(d.shipRate))} = ${won(r.fwd)}` : '판매 단위 1개 기준 금액이에요.';
   $('vatHint').textContent = d.vat === 'none' ? '세금을 빼지 않은 순수익이에요.' : d.vat === 'simple' ? '판매가의 1.5%로 추정해요. 매입세액 공제는 넣지 않았어요.' : '판매가에 포함된 10%(판매가 ÷ 11)로 추정해요. 매입세액 공제는 넣지 않았어요.';
-  drawBar(r, ok); drawSplit(r); drawPlus(r, ok);
+  drawBar(r, ok); drawQuick(r); drawSplit(r); drawPlus(r, ok);
   const it = items.find(i => i.id === editId);
   $('editNote').hidden = !it; if (it) $('editTxt').textContent = `‘${it.name}’ 수정 중`;
   // 지금 계산에 실제로 쓰이는 값 중 설정과 다른 것만 표시
@@ -727,6 +740,17 @@ function drawCalc() {
   $('rateNote').hidden = !diff.length;
   $('rateTxt').textContent = '저장 당시 값 사용 중: ' + diff.join(', ');
   $('save').textContent = it ? '수정 저장' : '목록에 저장';
+}
+function drawQuick(r) {
+  const d = draft, total = splitTotal(d), n = Math.floor(num(d.splitSize)), out = $('qOut');
+  // 같은 값을 쓰는 두 입력란을 맞춤(입력 중인 칸은 그대로)
+  document.querySelectorAll('[data-d="target"],[data-d="splitSize"]').forEach(e => { if (e !== document.activeElement) e.value = comma(d[e.dataset.d]); });
+  out.className = '';
+  const x = d.buy !== '' && d.target !== '' && n >= 1 && total >= n ? splitCalc(d, r, total, n, num(d.target)) : null;
+  if (!x) { out.textContent = d.buy === '' ? '매입가를 입력하면 권장 판매가가 나와요.' : d.splitSize === '' ? '소분 개수를 입력하면 권장 판매가가 나와요.' : d.target === '' ? '목표 마진을 입력하면 권장 판매가가 나와요.'
+    : n < 1 ? '소분 개수를 1개 이상 입력해 주세요.' : total < n ? (total < 1 ? '아래 원본 총 개수를 입력해 주세요.' : `소분 개수가 총 ${nf.format(total)}개보다 많아요.`) : '목표 마진이나 수수료율을 낮춰 주세요.'; return; }
+  out.innerHTML = `→ 권장 판매가 <b>${won(x.price)}</b> <i>(순수익 <b>${won(x.profit)}</b> · <b>${pct(x.margin)}</b>)</i>`;
+  out.className = x.price >= 100000 ? 'long' : x.price >= 10000 ? 'mid' : '';
 }
 function drawSplit(r) {
   const d = draft, auto = splitAuto(d), total = splitTotal(d), n = Math.floor(num(d.splitSize)), el = $('splitTotal'), out = $('spOut'), tb = $('spTable');
@@ -750,7 +774,7 @@ function drawSplit(r) {
   const L = [10, 20, 30, 50, 100].filter(k => k < total), f = v => nf.format(v);
   tb.innerHTML = (L.length ? `<table class="scn" style="margin-top:6px"><thead><tr><th scope="col">개수</th><th scope="col">소분 원가</th><th scope="col">판매가</th><th scope="col">순수익</th><th scope="col">마진율</th></tr></thead><tbody>${L.map(k => { const x = splitCalc(d, r, total, k);
     return `<tr data-n="${k}" class="${k === n ? 'on' : ''}${x.profit < 0 ? ' bad' : ''}"><th scope="row"><button type="button" class="mini" aria-pressed="${k === n}">${k}개</button></th><td>${f(x.cost)}</td><td>${f(x.price)}</td><td>${f(x.profit)}</td><td>${pct(x.margin)}</td></tr>`; }).join('')}</tbody></table>` : '')
-    + `<p class="hint">${d.mode === 'price' ? `판매가는 기본 목표 마진율 ${dec(S.target)}%로` : `판매가는 위의 ${d.mode === 'margin' ? `목표 마진율 ${dec(num(d.target))}%` : d.mode === 'profit' ? `목표 순수익 ${won(num(d.targetProfit))}(1팩당)` : `목표 ROI ${dec(num(d.targetRoi))}%`}로`} 계산해 ${nf.format(d.round)}원 단위로 올렸어요.</p>`;
+    + `<p class="hint">${`판매가는 위의 ${d.mode === 'margin' || d.mode === 'price' ? `목표 마진율 ${dec(num(d.target))}%` : d.mode === 'profit' ? `목표 순수익 ${won(num(d.targetProfit))}(1팩당)` : `목표 ROI ${dec(num(d.targetRoi))}%`}로`} 계산해 ${nf.format(d.round)}원 단위로 올렸어요.</p>`;
 }
 function drawPlus(r, ok) {
   const d = draft, cls = (id, b, t) => { $(id).className = 'badge ' + b; $(id).textContent = t; };
@@ -1187,7 +1211,7 @@ const raw0 = s => s.replace(/[^\d.]/g, '').length;
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.classList.contains('num')) {
-    const v = typeNum(el); el.closest('.in').classList.remove('err');
+    const v = typeNum(el), box = el.closest('.in'); if (box) box.classList.remove('err');
     if (el.dataset.d) { draft[el.dataset.d] = v; drawCalc(); lazySave(); }
     if (el.dataset.s) { sim[el.dataset.s] = v; drawSim(); lazySave(); }
     if (el.id === 'splitTotal') { draft.splitTotal = v; drawCalc(); lazySave(); }
