@@ -36,9 +36,9 @@ h1,h2,h3,p{margin:0}
 .n{font-variant-numeric:tabular-nums}
 
 .app{max-width:520px;min-height:100vh;min-height:100dvh;margin:0 auto;background:var(--bg);padding:var(--st) 16px calc(var(--nav) + var(--sb) + 28px)}
-/* iOS 26은 맨 위에 높이 10px이 넘는 불투명 고정 요소가 있어야 상태바를 단색으로 칠함(없으면 블러). 12px 아래로 줄이지 말 것 */
-body::before{content:"";position:fixed;z-index:9;top:0;left:0;right:0;height:calc(var(--st) + 12px);background-color:var(--bg);pointer-events:none}
-.cover{position:fixed;top:0;left:0;right:0;height:var(--st);background-color:var(--bg);z-index:15;pointer-events:none}
+/* iOS 26은 맨 위의 불투명 고정 요소(높이 10px 초과)를 찾아 상태바를 단색으로 칠함. 없으면 블러.
+   ::before 같은 가상 요소는 인식되지 않으므로 실제 div로 두고, 12px 아래로 줄이지 말 것(.sticky 위 여백과 같은 값) */
+.cover{position:fixed;top:0;left:0;right:0;height:calc(var(--st) + 12px);background-color:var(--bg);z-index:15;pointer-events:none}
 header{display:flex;align-items:center;justify-content:space-between;height:56px}
 h1{font-size:18px;font-weight:700;letter-spacing:-.01em}
 h1 span{color:var(--sub);font-weight:500}
